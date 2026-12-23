@@ -1,0 +1,97 @@
+[
+  {
+    "name": "Vector 1: SOL, A pays",
+    "hash": "0d0f4b446c11a29176540728673dc8583df9be93d6c28acf7a9081a84249e2eb",
+    "agreement": {
+      "id": "000102030405060708090a0b0c0d0e0f",
+      "version": 1,
+      "network": "solana-devnet",
+      "terms": "Logo design, two rounds of changes.\nFiles as SVG and PNG.",
+      "termsHash": "9c8fc0a0614f880934762fd4d940e9f901cdfee77069c1f968c0efeffa38ee25",
+      "salt": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+      "text": "Noventia agreement v1\nNetwork: solana-devnet\nAgreement: 000102030405060708090a0b0c0d0e0f\nPayer: FVen3X669xLzsi6N2V91DoiyzHzg1uAgqiT8jZ9nS96Z\nPayee: 586Z7H2vpX9qNhN2T4e9Utugie3ogjbxzGaMtM3E6HR5\nAmount: 0.25\nCurrency: SOL\nBase units: 250000000\nDue: 2026-12-30T12:00:00Z\nSign by: 2026-12-24T12:00:00Z\nTerms hash: 9c8fc0a0614f880934762fd4d940e9f901cdfee77069c1f968c0efeffa38ee25\nSalt: a0a1a2a3a4a5a6a7a8a9aaabacadaeaf\nThe hash of this text is written to the blockchain with the payment and stays there permanently. The terms themselves are not written.",
+      "amount": {
+        "baseUnits": "250000000",
+        "currency": "SOL",
+        "mint": null,
+        "display": "0.25"
+      },
+      "payer": {
+        "address": "FVen3X669xLzsi6N2V91DoiyzHzg1uAgqiT8jZ9nS96Z",
+        "signature": "2kahufV6q4TS5y1YMeYwwKHe4cYgLLo17kqnQLiTKcT9Xv9m6gdy1VEQmGbaixomAW4SnuGtdJHS1HPCWXHNBHTA",
+        "statement": null
+      },
+      "payee": {
+        "address": "586Z7H2vpX9qNhN2T4e9Utugie3ogjbxzGaMtM3E6HR5",
+        "signature": "QB17uVGZGMVUjBvv9K5h1Y1nLp7t5cRbbnFx7WjMfDrvn2DyJ7qFAno5H5L4Z2yNuhLXA6889g3x8ZfVKB8rnDe",
+        "statement": {
+          "statement": "done",
+          "at": "2026-12-30T10:00:00Z",
+          "text": "Noventia agreement v1 statement\nAgreement hash: 0d0f4b446c11a29176540728673dc8583df9be93d6c28acf7a9081a84249e2eb\nStatement: done\nBy: 586Z7H2vpX9qNhN2T4e9Utugie3ogjbxzGaMtM3E6HR5\nAt: 2026-12-30T10:00:00Z",
+          "signature": "4VecndmHK6uEJsPuXUcz3FFJRqkSrruWCGWsJoztpR3qrLNnYZa8nT2QSx4nTth7Gt1B1oHHAWt1smjXFZip2thP"
+        }
+      },
+      "payment": null
+    }
+  },
+  {
+    "name": "Vector 2: token, B pays, terms with non-ASCII text",
+    "hash": "b4b9f0e3285d91f323b3c66543bc94a87f85b1c75239fab7e8b02c55210c5f72",
+    "agreement": {
+      "id": "ffeeddccbbaa99887766554433221100",
+      "version": 1,
+      "network": "solana-devnet",
+      "terms": "Переклад сторінки українською, 1 200 слів.",
+      "termsHash": "8a0442fac1bd3d0be1aa2feb576490bfed984c69abfa41756241f79e94e2a4a7",
+      "salt": "00112233445566778899aabbccddeeff",
+      "text": "Noventia agreement v1\nNetwork: solana-devnet\nAgreement: ffeeddccbbaa99887766554433221100\nPayer: 586Z7H2vpX9qNhN2T4e9Utugie3ogjbxzGaMtM3E6HR5\nPayee: FVen3X669xLzsi6N2V91DoiyzHzg1uAgqiT8jZ9nS96Z\nAmount: 5\nCurrency: token 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU\nBase units: 5000000\nDue: 2027-01-15T00:00:00Z\nSign by: 2026-12-31T23:59:59Z\nTerms hash: 8a0442fac1bd3d0be1aa2feb576490bfed984c69abfa41756241f79e94e2a4a7\nSalt: 00112233445566778899aabbccddeeff\nThe hash of this text is written to the blockchain with the payment and stays there permanently. The terms themselves are not written.",
+      "amount": {
+        "baseUnits": "5000000",
+        "currency": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        "display": "5"
+      },
+      "payer": {
+        "address": "586Z7H2vpX9qNhN2T4e9Utugie3ogjbxzGaMtM3E6HR5",
+        "signature": "5xybRXDwP6M4cMQ1hd49gS3PTHVyheu2tdNtJp14xb6AoCVXNxJgFytc8SeJzxWfc1weiQnrBhkrppzCfSMk2hX3",
+        "statement": null
+      },
+      "payee": {
+        "address": "FVen3X669xLzsi6N2V91DoiyzHzg1uAgqiT8jZ9nS96Z",
+        "signature": "2Pq6hcQrMxT8Ze6QFkG788Zw7UmTfVAaKwTFMowVpALWyZ8LWt5yPPy4sK5BsA6PhTe3pQonEiC4RPLa8PSLw2tG",
+        "statement": null
+      },
+      "payment": null
+    }
+  },
+  {
+    "name": "Vector 3: smallest amount, one-line terms",
+    "hash": "23d68b45824623ee6721c799db84d7c680e4c2cf555c909636a50f728dd98d0f",
+    "agreement": {
+      "id": "11111111111111111111111111111111",
+      "version": 1,
+      "network": "solana-devnet",
+      "terms": "Test.",
+      "termsHash": "5c310c1206c3bc82bcd5bbb3824e10f2a82998a7dbe5f0b5e7293240c118293a",
+      "salt": "ffffffffffffffffffffffffffffffff",
+      "text": "Noventia agreement v1\nNetwork: solana-devnet\nAgreement: 11111111111111111111111111111111\nPayer: FVen3X669xLzsi6N2V91DoiyzHzg1uAgqiT8jZ9nS96Z\nPayee: 586Z7H2vpX9qNhN2T4e9Utugie3ogjbxzGaMtM3E6HR5\nAmount: 0.001\nCurrency: SOL\nBase units: 1000000\nDue: 2026-12-25T00:00:00Z\nSign by: 2026-12-24T00:00:00Z\nTerms hash: 5c310c1206c3bc82bcd5bbb3824e10f2a82998a7dbe5f0b5e7293240c118293a\nSalt: ffffffffffffffffffffffffffffffff\nThe hash of this text is written to the blockchain with the payment and stays there permanently. The terms themselves are not written.",
+      "amount": {
+        "baseUnits": "1000000",
+        "currency": "SOL",
+        "mint": null,
+        "display": "0.001"
+      },
+      "payer": {
+        "address": "FVen3X669xLzsi6N2V91DoiyzHzg1uAgqiT8jZ9nS96Z",
+        "signature": "622tgz4TU4DcHAPius64Cz5dberzQTNoeF2Hyxz1R2Yw2AFu7U4fyWm55anmA8pNww6vF9UadcL3GMLnaHWLHdJ",
+        "statement": null
+      },
+      "payee": {
+        "address": "586Z7H2vpX9qNhN2T4e9Utugie3ogjbxzGaMtM3E6HR5",
+        "signature": "5by26pqaBSwjfLAKu7piMfbyZ1FfKXjwMdyRFQKjAvQuZV3wTnx34N9X4Fg77gzJa5yDXjUQr4FnHqKSLJRGs9e1",
+        "statement": null
+      },
+      "payment": null
+    }
+  }
+]
