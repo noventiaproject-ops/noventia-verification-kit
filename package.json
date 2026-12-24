@@ -1,6 +1,6 @@
 {
   "name": "noventia-verification-kit",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Check Noventia's agreements and signed verdicts, and read its attestations on Solana, with no Noventia service in between.",
   "license": "MIT",
   "type": "module",

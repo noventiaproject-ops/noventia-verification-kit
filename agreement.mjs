@@ -368,7 +368,7 @@ const u64 = (b, at) => little(b.subarray(at, at + 8));
 
 /** One finalized transaction with its accounts written out, or null when the server does not have it. */
 async function transaction(rpc, signature) {
-  const tx = await rpc.call('getTransaction', [signature, { ...FINAL, encoding: 'json', maxSupportedTransactionVersion: 0 }]);
+  const tx = await rpc.call('getTransaction', [signature, { ...FINAL, encoding: 'json', maxSupportedTransactionVersion: 1 }]);
   if (tx === null) return null;
   const m = tx?.transaction?.message;
   if (!isObject(tx.meta) || !m || !Array.isArray(m.accountKeys) || !Array.isArray(m.instructions)) throw new NoAnswer('the server gave a transaction in another form');

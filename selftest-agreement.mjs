@@ -134,7 +134,7 @@ function chain(txs, { accounts = {}, missing = [], down = false, genesis = DEVNE
     const pre = keys.map(() => 10_000_000_000);
     const post = keys.map((k, j) => pre[j] + (t.gain?.[k] ?? 0) - (j === 0 ? 5000 : 0));
     return {
-      signature: sigOf(t.n), keys, err: t.err ?? null, memo: t.ixs.filter((x) => x.program === MEMO_PROGRAM).map((x) => `[${x.data.length}] ${x.data}`).join('; ') || null,
+      signature: sigOf(t.n), v: t.v ?? 0, keys, err: t.err ?? null, memo: t.ixs.filter((x) => x.program === MEMO_PROGRAM).map((x) => `[${x.data.length}] ${x.data}`).join('; ') || null,
       tx: { blockTime: 1_798_000_000 + i * 60, slot: 100 + i, meta: { err: t.err ?? null, fee: 5000, preBalances: pre, postBalances: post, preTokenBalances: tokens('pre'), postTokenBalances: tokens('post'), innerInstructions: [], loadedAddresses: { writable: [], readonly: [] } }, transaction: { message: { header: { numRequiredSignatures: t.signers ? t.signers.length : 1 }, accountKeys: keys, instructions: t.ixs.map((x) => ({ programIdIndex: keys.indexOf(x.program), accounts: x.accounts.map((a) => keys.indexOf(a)), data: b58(x.data) })) } } },
     };
   }).reverse();
@@ -154,6 +154,8 @@ function chain(txs, { accounts = {}, missing = [], down = false, genesis = DEVNE
     const { method, params } = JSON.parse(init.body);
     calls.push([url, method]);
     if (down === true || (Array.isArray(down) && down.includes(method))) throw new TypeError('fetch failed');
+    // A real server refuses a transaction of a newer version than the request allows.
+    if (method === 'getTransaction' && rows.find((r) => r.signature === params[0])?.v > params[1].maxSupportedTransactionVersion) return Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32015, message: 'Transaction version (1) is not supported by the requesting client' } });
     return Response.json({ jsonrpc: '2.0', id: 1, result: answer(method, params) });
   };
   const rpc = devnet(['https://one.example', 'https://two.example'], { fetch: ask, pauseMs: 0 });
@@ -190,6 +192,8 @@ const released = { n: 2, payer: OTHER, ixs: [close(2)], gain: { [B.address]: UNI
 const PAID = { ...ALL, paid: 'passed', summary: 'passed', state: 'paid' };
 
 await expect('a direct payment: every check passes', chain([direct]), PAID);
+await expect('a payment in a transaction of version 1: every check passes', chain([{ ...direct, v: 1 }]), PAID);
+await expect('a vault created and released in transactions of version 1: paid', chain([{ ...held, v: 1 }, { ...released, v: 1 }]), PAID);
 await expect('a vault released by anyone: paid', chain([held, released]), PAID);
 await expect('a vault released by the payee, who paid the network fee: paid', chain([held, { ...released, payer: B.address }]), PAID);
 const open = { [VAULT]: vaultAccount(1_900_000_000), [CLOCK]: clockAt(1_800_000_000) };
