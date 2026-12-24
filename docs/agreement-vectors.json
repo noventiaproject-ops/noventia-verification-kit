@@ -47,7 +47,7 @@
       "text": "Noventia agreement v1\nNetwork: solana-devnet\nAgreement: ffeeddccbbaa99887766554433221100\nPayer: 586Z7H2vpX9qNhN2T4e9Utugie3ogjbxzGaMtM3E6HR5\nPayee: FVen3X669xLzsi6N2V91DoiyzHzg1uAgqiT8jZ9nS96Z\nAmount: 5\nCurrency: token 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU\nBase units: 5000000\nDue: 2027-01-15T00:00:00Z\nSign by: 2026-12-31T23:59:59Z\nTerms hash: 8a0442fac1bd3d0be1aa2feb576490bfed984c69abfa41756241f79e94e2a4a7\nSalt: 00112233445566778899aabbccddeeff\nThe hash of this text is written to the blockchain with the payment and stays there permanently. The terms themselves are not written.",
       "amount": {
         "baseUnits": "5000000",
-        "currency": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        "currency": "token",
         "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
         "display": "5"
       },

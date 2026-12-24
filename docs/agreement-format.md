@@ -8,7 +8,7 @@ An agreement is a text that two wallets sign, with a payment on Solana that carr
 { "format": "noventia-agreement", "version": 1, "agreement": { "text": "…", "terms": "…", "salt": "…", "payer": { "address": "…", "signature": "…", "statement": null }, "payee": { … }, "payment": { "signature": "…" }, … } }
 ```
 
-The kit takes these fields and ignores every other one, the state and the times included:
+The kit takes these fields:
 
 | Field | Use |
 |---|---|
@@ -18,7 +18,13 @@ The kit takes these fields and ignores every other one, the state and the times 
 | `payer.statement`, `payee.statement` | `statement`, `at`, `signature`: "done" or "not done" from one side; may be null |
 | `payment.signature` | where to look for the payment. With none, the payer's latest transactions are searched for the hash |
 
-The addresses are taken from `text`, because that is what was signed.
+The addresses, the amount and the dates are taken from `text`, because that is what was signed.
+
+A file can repeat them beside the text: `id`, `version`, `network`, `hash`, `termsHash`, `signBy`, `dueAt`, `amount`, `payer.address`, `payee.address` and the text of a statement. `amount.currency` is `SOL` or `token`, and for a token `amount.mint` is the address in the text. The kit compares them with the signed text, and a file where one of them differs does not pass. A field that is not there is not compared.
+
+Whether it was paid is read from the chain, whatever `state` and `payment.state` say. A file where one of them is `held`, `paid`, `cancelled`, `reclaimed` or `completed` has to name the transaction in `payment.signature`: without it the file does not pass, also when the chain holds a payment for the hash. The check says what it found.
+
+A file proves nothing by itself: anyone can write one. What was signed is `text`, by both sides, and a statement, by the side that gave it. Everything else in the file, such as an explanation in `howToCheck`, can be changed by whoever passes the file on. Take the address of this kit from noventia.xyz and not from the file.
 
 ## The text
 

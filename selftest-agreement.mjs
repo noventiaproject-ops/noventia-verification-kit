@@ -67,6 +67,25 @@ check('a missing signature fails', await changed((a) => { a.payee.signature = nu
   try { readRecord({ text: null, terms: 'x' }); } catch (e) { early = e.early; }
   check('an agreement with one side is told apart from a wrong file', early === true);
 }
+{
+  // What a file repeats beside the text. A reader sees these fields, so they have to say what was signed.
+  const full = clone(one); const text = one.agreement.text; const line = (n) => new RegExp(`^${n}: (.*)$`, 'm').exec(text)[1];
+  Object.assign(full.agreement, { id: line('Agreement'), network: 'solana-devnet', hash: one.hash, termsHash: line('Terms hash'), dueAt: line('Due'), signBy: line('Sign by'), state: 'completed', amount: { display: line('Amount'), baseUnits: line('Base units'), currency: 'SOL', mint: null } });
+  full.agreement.payer.address = A.address; full.agreement.payee.address = B.address;
+  const got = async (edit) => { const v = clone(full); edit(v.agreement); return checkSigned(readRecord(record(v))); };
+  full.agreement.payment = { state: 'paid', signature: b58(Buffer.alloc(64, 7)) }; full.agreement.version = 1; full.agreement.amount.decimals = 9;
+  const honest = await got(() => {});
+  check('the same facts beside the text: nothing to report', honest.checks.every((c) => c.status === 'passed' && c.code !== 'beside'));
+  for (const [what, edit, name] of [
+    ['another amount', (a) => { a.amount.display = '2'; }, 'amount'], ['other base units', (a) => { a.amount.baseUnits = '2000000000'; }, 'base units'], ['another currency', (a) => { a.amount.currency = 'USDC'; }, 'currency'],
+    ['a token where the text has SOL', (a) => { a.amount.mint = TOKEN_PROGRAM; }, 'token'], ['another payee', (a) => { a.payee.address = A.address; }, 'payee'], ['another payer', (a) => { a.payer.address = B.address; }, 'payer'],
+    ['another due date', (a) => { a.dueAt = '2099-01-01T00:00:00Z'; }, 'due date'], ['another hash', (a) => { a.hash = '0'.repeat(64); }, 'hash'], ['mainnet', (a) => { a.network = 'solana-mainnet'; }, 'network'],
+    ['an amount that is an object', (a) => { a.amount.display = {}; }, 'amount'], ['another version', (a) => { a.version = 2; }, 'version'], ['other decimals', (a) => { a.amount.decimals = 6; }, 'decimals'],
+  ]) {
+    const r = await got(edit); const c = r.checks.find((x) => x.code === 'beside');
+    check(`beside the text, ${what}: it fails and says where`, c?.status === 'failed' && c.detail.includes(`in: ${name}`) && status(r, 'payer_signature') === 'passed');
+  }
+}
 check('a statement turned from "done" to "not done" fails', await changed((a) => { a.payee.statement.statement = 'not done'; }).then((r) => status(r, 'payee_statement') === 'failed'));
 for (const [what, from, to] of [['mainnet', 'solana-devnet', 'solana-mainnet'], ['another version', 'agreement v1', 'agreement v2'], ['a Windows line end', 'v1\n', 'v1\r\n'], ['the same address twice', B.address, A.address], ['a date that does not exist', '2026-12-30T12', '2026-02-30T12']]) check(`${what} in the text is refused`, parseText(one.agreement.text.replace(from, to)) === null);
 check('a line more or less is refused', parseText(`${one.agreement.text}\n`) === null && parseText(one.agreement.text.split('\n').slice(0, 12).join('\n')) === null);
@@ -99,7 +118,7 @@ check('a key of small order signs nothing', !(await signedBy(b58(neutral), 'anyt
 const SOL = one.agreement;
 const VAULT = b58(Buffer.alloc(32, 7));
 const OTHER = b58(Buffer.alloc(32, 9));
-const sigOf = (n) => b58(Buffer.alloc(64, n));
+const sigOf = (n) => { const b = Buffer.alloc(64, n < 256 ? n : 1); if (n > 255) b.writeUInt32BE(n); return b58(b); };
 const le = (n, size) => { const b = Buffer.alloc(size); b.writeBigUInt64LE(BigInt(n)); return b; };
 const memo = (text) => ({ program: MEMO_PROGRAM, accounts: [], data: Buffer.from(text, 'utf8') });
 const transfer = (from, to, units) => ({ program: SYSTEM_PROGRAM, accounts: [from, to], data: Buffer.concat([Buffer.from([2, 0, 0, 0]), le(units, 8)]) });
@@ -122,7 +141,11 @@ function chain(txs, { accounts = {}, missing = [], down = false, genesis = DEVNE
   const answer = (method, params) => {
     if (method === 'getGenesisHash') return genesis;
     if (method === 'getTransaction') return missing.includes(params[0]) ? null : rows.find((r) => r.signature === params[0])?.tx ?? null;
-    if (method === 'getSignaturesForAddress') return rows.filter((r) => r.keys.includes(params[0])).map((r) => ({ signature: r.signature, err: r.err, memo: r.memo }));
+    if (method === 'getSignaturesForAddress') {
+      const all = rows.filter((r) => r.keys.includes(params[0]));
+      const after = params[1].before ? all.findIndex((r) => r.signature === params[1].before) + 1 : 0;
+      return all.slice(after, after + params[1].limit).map((r) => ({ signature: r.signature, err: r.err, memo: r.memo }));
+    }
     if (method === 'getAccountInfo') return { value: accounts[params[0]] ?? null };
     throw new Error(method);
   };
@@ -146,10 +169,10 @@ const vaultAccount = (releaseAt) => {
 };
 const clockAt = (t) => { const d = Buffer.alloc(40); d.writeBigInt64LE(BigInt(t), 32); return { owner: 'Sysvar1111111111111111111111111111111111111', data: [d.toString('base64'), 'base64'] }; };
 const CLOCK = 'SysvarC1ock11111111111111111111111111111111';
-const run = (rpc, hint = 1, v = one) => {
+const run = (rpc, hint = 1, v = one, most = undefined) => {
   const r = record(clone(v));
   r.agreement.payment = hint === null ? null : { signature: sigOf(hint), state: 'paid' };
-  return checkAgreement(readRecord(r), { rpc });
+  return checkAgreement(readRecord(r), { rpc, most });
 };
 const expect = async (what, rpc, want, hint) => {
   const r = await run(rpc, hint);
@@ -196,6 +219,16 @@ await expect('no server answers: unread', chain([direct], { down: true }), NONE)
 await expect('servers of another network: unread', chain([direct], { genesis: '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d' }), NONE);
 await expect('nothing was paid: unread, not passed', chain([]), { ...NONE, summary: 'no_payment', state: 'not_found' }, null);
 await expect('the release is not on the server: the payment is unread', chain([held, released], { missing: [sigOf(2)] }), { ...ALL, paid: 'unread', summary: 'unread', state: null });
+{
+  // Strangers name the vault's address in their own transactions, between the payment and its release and after it.
+  const noise = (from, many) => Array.from({ length: many }, (_x, i) => ({ n: from + i, payer: OTHER, ixs: [{ program: MEMO_PROGRAM, accounts: [VAULT], data: Buffer.from('hello', 'utf8') }] }));
+  const early = chain([held, ...noise(300, 45), released]);
+  await expect('45 foreign transactions before the release: unread, and not "held"', early, { ...ALL, paid: 'unread', summary: 'unread', state: null });
+  const r = await run(early, 1, one, 100);
+  check('the same with a higher limit: paid', r.summary.status === 'passed' && r.payment.state === 'paid');
+  await expect('2500 foreign transactions after the release: paid, through three lists', chain([held, released, ...noise(300, 2500)]), PAID);
+  await expect('more foreign transactions than the check goes back through: unread', chain([held, released, ...noise(300, 10000)]), { ...ALL, paid: 'unread', summary: 'unread', state: null });
+}
 await expect('the vault\'s list does not answer: unread', chain([held, released], { down: ['getSignaturesForAddress'] }), NONE);
 // ─── 3. the same in a token: vector 2, 5 devnet USDC from B to A ─────────────
 
@@ -266,6 +299,16 @@ await expect('the vault\'s list does not answer: unread', chain([held, released]
   let n = 0;
   const rpc = devnet(['https://busy.example', 'https://two.example'], { pauseMs: 0, fetch: async (url, init) => { n += 1; if (url.includes('busy')) return new Response('', { status: 429 }); return Response.json({ result: JSON.parse(init.body).method === 'getGenesisHash' ? DEVNET_GENESIS_HASH : 'ok' }); } });
   check('a busy server: the next one answers', (await rpc.call('getHealth', [])) === 'ok' && rpc.server() === 'two.example' && n === 3);
+}
+{
+  // A file that says there was a payment names it. The chain here holds one, and the file still does not pass.
+  const hold = async (edit) => { const r = record(clone(one)); edit(r.agreement); return checkAgreement(readRecord(r), { rpc: chain([direct]) }); };
+  for (const state of ['held', 'paid', 'cancelled', 'reclaimed', 'completed']) {
+    const r = await hold((a) => { a.state = state; });
+    check(`"${state}" with no transaction in the file: it does not pass, and the payment is shown`, r.summary.status === 'failed' && status(r, 'claim') === 'failed' && r.payment.state === 'paid');
+  }
+  const old = await hold((a) => { a.state = 'signed'; });
+  check('a file from before the payment makes no such claim: the payment is found and it passes', old.summary.status === 'passed' && status(old, 'claim') === undefined);
 }
 check('base58: nothing outside the alphabet', base58Decode('0OIl') === null && base58Decode('1111').length === 4);
 

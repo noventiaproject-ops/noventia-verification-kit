@@ -5,6 +5,7 @@
  *   node verify-agreement.mjs noventia-agreement-00010203.json
  *   node verify-agreement.mjs - < file.json
  *   node verify-agreement.mjs file.json --rpc https://your.devnet.server     another Solana devnet server
+ *   node verify-agreement.mjs file.json --most 400                          open more of a busy vault's transactions (40)
  *   node verify-agreement.mjs file.json --json                               the result as JSON
  *
  * The file is the one either side downloads from the agreement's page. It is read here and sent nowhere; a Solana devnet
@@ -20,10 +21,12 @@ import { DEVNET_SERVERS, HIDDEN, NotAnAgreement, checkAgreement, devnet, readRec
 const args = process.argv.slice(2);
 const option = (name) => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1] ?? ''; };
 const rpcUrl = option('--rpc');
+const mostText = option('--most');
+const most = mostText === null ? undefined : Number(mostText);
 const json = args.includes('--json');
 const [file] = args.filter((a) => a !== '--json');
-if (!file) {
-  console.error('usage: node verify-agreement.mjs <file.json | -> [--rpc <devnet server>] [--json]');
+if (!file || (most !== undefined && !(Number.isInteger(most) && most > 0 && most <= 10000))) {
+  console.error('usage: node verify-agreement.mjs <file.json | -> [--rpc <devnet server>] [--most <1 to 10000>] [--json]');
   process.exit(1);
 }
 
@@ -35,7 +38,7 @@ try {
   process.exit(1);
 }
 
-const result = await checkAgreement(record, { rpc: devnet(rpcUrl ? [rpcUrl] : DEVNET_SERVERS) });
+const result = await checkAgreement(record, { rpc: devnet(rpcUrl ? [rpcUrl] : DEVNET_SERVERS), most });
 if (json) console.log(JSON.stringify(result, (_k, v) => (typeof v === 'bigint' ? v.toString() : v), 2));
 else {
   const { facts, hash, checks, payment, summary } = result;

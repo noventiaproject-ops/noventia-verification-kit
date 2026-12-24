@@ -28,6 +28,8 @@ Download the agreement file from the agreement's page, then:
 node verify-agreement.mjs noventia-agreement-00010203.json
 ```
 
+A file proves nothing by itself: anyone can write one. The result of the check is what counts. Take the address of this kit from noventia.xyz and not from an agreement file. A file can carry an explanation or an address next to the agreement; neither is part of what was signed.
+
 Each check ends as `PASSED`, `FAILED` or `NOT READ`. A check that could not be made is `NOT READ`, and nothing counts as passed because of it. A payment that a vault still holds, or that was cancelled, is not paid.
 
 It reads payments in SOL and in classic SPL tokens, sent directly or through a Noventia vault. The payment comes from a Solana devnet server, and no Noventia server is asked for anything. `--rpc <url>` takes a Solana server of your choice. The file holds the full terms, so give it to people who may read them. The format is in [docs/agreement-format.md](docs/agreement-format.md).

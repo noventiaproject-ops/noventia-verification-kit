@@ -4,7 +4,9 @@
  * No dependency. The same file runs in Node 20 or later and in a browser: noventia.xyz/verify holds a copy, byte for byte.
  *
  * What is taken from the record: the text, the terms, the salt, the signatures, the statements and, as a hint of where
- * to look, the signature of the payment transaction. Everything else in it (its state, its times, "paid") is ignored.
+ * to look, the signature of the payment transaction. The fields that repeat the signed text (the amount, the addresses,
+ * the dates) are compared with it, and a file where they differ does not pass. A file that says there was a payment has to
+ * name its transaction. Whether it was paid is read from the chain, whatever state the file gives.
  * What is read from a Solana devnet server: the payment itself.
  *
  * Every check ends as one of three: "passed", "failed", or "unread" when it could not be made. Unread is not passed.
@@ -167,6 +169,7 @@ export async function signedBy(address, text, signature) {
 
 // ─── the record ──────────────────────────────────────────────────────────────
 
+const CLAIMS = ['held', 'paid', 'cancelled', 'reclaimed', 'completed'];
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const string = (v) => (typeof v === 'string' ? v : null);
 
@@ -194,7 +197,36 @@ export function readRecord(json) {
     };
   };
   const payment = isObject(a.payment) ? string(a.payment.signature) : null;
-  return { text: string(a.text) ?? '', terms: string(a.terms), salt: string(a.salt), payer: party(a.payer), payee: party(a.payee), paymentHint: payment };
+  return { text: string(a.text) ?? '', terms: string(a.terms), salt: string(a.salt), payer: party(a.payer), payee: party(a.payee), paymentHint: payment, beside: beside(a), claims: CLAIMS.includes(a.state) || (isObject(a.payment) && CLAIMS.includes(a.payment.state)) };
+}
+
+/** What a file repeats beside the signed text, for a reader. Kept as strings; a field that is not there stays undefined. */
+function beside(a) {
+  const plain = (v) => (v === undefined || v === null ? undefined : typeof v === 'string' || typeof v === 'number' ? String(v) : '');
+  const amount = isObject(a.amount) ? a.amount : {};
+  const of = (p) => (isObject(p) ? p : {});
+  const said = (p) => plain(of(of(p).statement).text);
+  return {
+    id: plain(a.id), version: plain(a.version), network: plain(a.network), hash: plain(a.hash), termsHash: plain(a.termsHash), due: plain(a.dueAt), signBy: plain(a.signBy),
+    amount: plain(amount.display), units: plain(amount.baseUnits), decimals: plain(amount.decimals), currency: plain(amount.currency), mint: 'mint' in amount ? (plain(amount.mint) ?? null) : undefined,
+    payer: plain(of(a.payer).address), payee: plain(of(a.payee).address), payerSaid: said(a.payer), payeeSaid: said(a.payee),
+  };
+}
+
+/** The names of the fields beside the text that do not say what the text says. */
+function differing(record, facts, hash) {
+  const b = record.beside;
+  if (!b) return [];
+  const said = (side) => (record[side].statement ? statementText(hash, record[side].statement, facts[side]) : undefined);
+  const rows = [
+    ['agreement number', b.id, facts.id], ['version', b.version, '1'], ['network', b.network, 'solana-devnet'], ['amount', b.amount, facts.amount], ['base units', b.units, facts.units.toString()],
+    ['token', b.mint, facts.mint], ['payer', b.payer, facts.payer], ['payee', b.payee, facts.payee], ['due date', b.due, facts.due], ['last time to sign', b.signBy, facts.signBy],
+    ['hash of the terms', b.termsHash, facts.termsHash], ['hash', b.hash, hash], ['text of the payer\'s statement', b.payerSaid, said('payer')], ['text of the payee\'s statement', b.payeeSaid, said('payee')],
+  ];
+  const out = rows.filter(([, shown, signed]) => shown !== undefined && shown !== signed).map(([name]) => name);
+  if (b.currency !== undefined && b.currency !== (facts.mint === null ? 'SOL' : 'token')) out.push('currency');
+  if (b.decimals !== undefined && !(/^(1?\d)$/.test(b.decimals) && decimal(facts.units, Number(b.decimals)) === facts.amount)) out.push('decimals');
+  return out;
 }
 
 /** 250000000 with 9 decimals is "0.25". */
@@ -262,6 +294,10 @@ export async function checkSigned(record) {
   checks.push(termsFit
     ? check('terms', 'Terms', PASSED, 'The terms shown here are the ones the signed text stands for: their hash is the same.')
     : check('terms', 'Terms', FAILED, 'The terms in this record are not the ones the signed text stands for: their hash differs.'));
+  // A person reads the file, and a program may show these fields. The names alone are given: the values are someone else's text.
+  const other = differing(record, facts, hash);
+  if (other.length) checks.push(check('beside', 'Fields beside the text', FAILED, `This file shows something else than the signed text in: ${other.join(', ')}. What both sides signed is the text.`));
+  if (record.claims && !base58Of(record.paymentHint, 64)) checks.push(check('claim', 'Payment named by the file', FAILED, 'This file says there was a payment and names no transaction for it. The check below says what devnet holds for this text.'));
   for (const side of ['payer', 'payee']) {
     const title = side === 'payer' ? 'Payer\'s signature' : 'Payee\'s signature';
     const { signature } = record[side];
@@ -406,7 +442,9 @@ function paymentsIn(tx) {
 }
 
 const CLOSE = { 1: { by: 'cancel', at: 1 }, 2: { by: 'release', at: 0 }, 3: { by: 'reclaim', at: 1 } };
+/** How many of a vault's later transactions one check opens, and how many lists of 1000 it goes back through. */
 const MOST_READ = 40;
+const MOST_LISTS = 10;
 /** An open vault's account in each program: its size, its first eight bytes and where the end of the timer stands. */
 const OPEN = { [VAULT_PROGRAM]: { size: 96, magic: 'NOVPTV01', releaseAt: 80 }, [SPL_VAULT_PROGRAM]: { size: 168, magic: 'NOPTKT01', releaseAt: 144 } };
 
@@ -422,23 +460,30 @@ const closeOf = (instructions, { vault, program }) => {
  * How the vault made by transaction `made` ended. An address can hold an earlier and a later vault of the same sender,
  * so the account alone says nothing: the end is the earliest close after this create, in the same transaction or later.
  */
-async function endOfVault(rpc, payment, made) {
+async function endOfVault(rpc, payment, made, most) {
   const { vault, program } = payment;
   const create = made.top.findIndex((i) => i.program === program && i.data[0] === 0 && i.accounts[1] === vault);
   const atOnce = closeOf(made.top.slice(create + 1), payment);
   if (atOnce) return { state: atOnce, tx: made };
-  const rows = await rpc.call('getSignaturesForAddress', [vault, { ...FINAL, limit: 1000 }]);
-  if (!Array.isArray(rows)) throw new NoAnswer('the server gave no list of transactions');
-  const from = rows.findIndex((s) => s.signature === made.signature); // newest to oldest: what is before it came later
+  // Anyone can name the vault's address in a transaction of their own, so the list can be longer than one answer.
+  const rows = [];
+  let from = -1;
+  for (let i = 0; i < MOST_LISTS && from < 0; i += 1) {
+    const page = await rpc.call('getSignaturesForAddress', [vault, { ...FINAL, limit: 1000, ...(rows.length ? { before: rows.at(-1).signature } : {}) }]);
+    if (!Array.isArray(page)) throw new NoAnswer('the server gave no list of transactions');
+    rows.push(...page);
+    from = rows.findIndex((s) => s.signature === made.signature); // newest to oldest: what is before it came later
+    if (page.length < 1000) break;
+  }
   if (from < 0) return { state: null, why: 'The server\'s list of the vault\'s transactions does not reach back to this payment.' };
   const good = rows.slice(0, from).filter((s) => s.err === null).reverse();
-  for (const s of good.slice(0, MOST_READ)) {
+  for (const s of good.slice(0, most)) {
     const tx = await transaction(rpc, s.signature);
     if (!tx) return { state: null, why: 'The server does not have one of the vault\'s transactions.' };
     const by = closeOf([...tx.top, ...tx.inner], payment);
     if (by) return { state: by, tx };
   }
-  if (good.length > MOST_READ) return { state: null, why: 'The vault\'s address has more transactions than this check reads.' };
+  if (good.length > most) return { state: null, why: `${good.length} later transactions name the vault's address, and this check read ${most} of them. The script verify-agreement.mjs reads more with --most.` };
   const { value } = await rpc.call('getAccountInfo', [vault, { ...FINAL, encoding: 'base64' }]);
   const data = value ? Uint8Array.from(atob(value.data[0]), (c) => c.charCodeAt(0)) : null;
   const form = OPEN[program];
@@ -461,7 +506,7 @@ const TITLES = { memo: 'Hash on the blockchain', mint: 'Token', sender: 'Sender'
 const allOf = (facts, status, detail) => Object.entries(TITLES).filter(([code]) => code !== 'mint' || facts?.mint).map(([code, title]) => check(code, title, status, detail));
 
 /** One transaction against one agreement. `rank`: how much it says; the caller keeps the transaction that says the most. */
-async function onePayment(rpc, facts, hash, signature) {
+async function onePayment(rpc, facts, hash, signature, most) {
   const tx = await transaction(rpc, signature);
   if (!tx) return { rank: 0, state: null, tx: signature, closing: null, checks: allOf(facts, UNREAD, 'The devnet server does not have the payment transaction named in this record.') };
   if (tx.failed) return { rank: 1, state: null, tx: signature, closing: null, checks: allOf(facts, FAILED, 'The transaction named in this record failed on devnet, so it moved nothing.') };
@@ -506,7 +551,7 @@ async function onePayment(rpc, facts, hash, signature) {
   // A release pays the payee named at the create. When the balance did not grow, the payee must have signed that same
   // transaction: then it is the payee who moved the amount on at once.
   const releasedTo = (t) => reached(t) || t.signed(facts.payee);
-  const end = await endOfVault(rpc, p, tx);
+  const end = await endOfVault(rpc, p, tx, most);
   const r = { tx: signature, vault: p.vault, closing: end.tx?.signature ?? null, checks };
   if (end.state === 'release') {
     paid(releasedTo(end.tx) ? PASSED : FAILED, releasedTo(end.tx) ? `Paid. The vault released it to the payee${at(end.tx)}${reached(end.tx) ? '' : ', who moved it on in the same transaction'}.` : short);
@@ -527,7 +572,7 @@ async function onePayment(rpc, facts, hash, signature) {
  * The payment of an agreement. Starts from the transaction the record names; when that one is not a finished payment,
  * looks for the hash among the payer's latest transactions, so an old file or a missing hint does not hide a payment.
  */
-export async function checkPayment(rpc, facts, hash, hint) {
+export async function checkPayment(rpc, facts, hash, hint, most = MOST_READ) {
   let best = null;
   let trouble = null;
   const tried = new Set();
@@ -535,7 +580,7 @@ export async function checkPayment(rpc, facts, hash, hint) {
     if (tried.has(signature) || !base58Of(signature, 64)) return;
     tried.add(signature);
     try {
-      const r = await onePayment(rpc, facts, hash, signature);
+      const r = await onePayment(rpc, facts, hash, signature, most);
       if (!best || r.rank > best.rank) best = r;
     } catch (e) {
       if (!(e instanceof NoAnswer)) throw e;
@@ -585,11 +630,14 @@ export function summary(checks, state, missing = []) {
   return { status: 'not_paid', line: `Both sides signed this text. It is not paid: ${why}` };
 }
 
-/** Everything: the signed part, then the payment. `onStep` gets the checks as they come in. */
-export async function checkAgreement(record, { rpc = devnet(), onStep = () => {} } = {}) {
+/**
+ * Everything: the signed part, then the payment. `onStep` gets the checks as they come in. `most`: how many of the
+ * vault's later transactions are opened while looking for its close.
+ */
+export async function checkAgreement(record, { rpc = devnet(), onStep = () => {}, most = MOST_READ } = {}) {
   const signed = await checkSigned(record);
   onStep(signed);
-  const payment = signed.facts ? await checkPayment(rpc, signed.facts, signed.hash, record.paymentHint)
+  const payment = signed.facts ? await checkPayment(rpc, signed.facts, signed.hash, record.paymentHint, most)
     : { state: null, tx: null, closing: null, checks: allOf(null, UNREAD, 'It cannot be looked up: the text above has another form.') };
   const missing = signed.facts ? ['payer', 'payee'].filter((side) => record[side].signature === null) : [];
   const statements = signed.checks.filter((c) => c.code.endsWith('_statement'));
