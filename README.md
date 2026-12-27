@@ -32,7 +32,20 @@ A file proves nothing by itself: anyone can write one. The result of the check i
 
 Each check ends as `PASSED`, `FAILED` or `NOT READ`. A check that could not be made is `NOT READ`, and nothing counts as passed because of it. A payment that a vault still holds, or that was cancelled, is not paid.
 
-It reads payments in SOL and in classic SPL tokens, sent directly or through a Noventia vault. The payment comes from a Solana devnet server, and no Noventia server is asked for anything. `--rpc <url>` takes a Solana server of your choice. The file holds the full terms, so give it to people who may read them. The format is in [docs/agreement-format.md](docs/agreement-format.md).
+It reads payments in SOL and in classic SPL tokens, sent directly or through a Noventia vault. The payment comes from a Solana devnet server, and no Noventia server is asked for anything. `--rpc <url>` takes a Solana devnet server of your choice. The file holds the full terms, so give it to people who may read them. The format is in [docs/agreement-format.md](docs/agreement-format.md).
+
+| Option | What it does |
+|---|---|
+| `--rpc <url>` | asks this Solana devnet server for the payment |
+| `--most <number>` | how many later transactions that name the vault are opened, from 1 to 10000. The default is 40. Raise it when the answer says that more of them exist |
+| `--json` | prints the result as JSON |
+| `-` in place of the file | reads the file from standard input |
+
+| Exit code | Meaning |
+|---|---|
+| 0 | every check passed and the payment reached the payee |
+| 1 | a check failed, a signature is missing, it is not paid, or the file could not be read as an agreement |
+| 2 | nothing failed, and a part could not be read or no payment was found |
 
 ## Check a signed verdict
 
